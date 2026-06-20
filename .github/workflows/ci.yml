@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: talentbridge-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Pint + PHPUnit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_sqlite, sqlite3, pcntl
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --force --no-interaction
+
+      - name: Pint
+        run: ./vendor/bin/pint --test
+
+      - name: Validate GraphQL schema
+        run: php artisan lighthouse:validate-schema
+
+      - name: PHPUnit
+        run: php artisan test
+        env:
+          APP_ENV: testing
+
+      - name: Composer audit
+        run: composer audit
+        continue-on-error: true

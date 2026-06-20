@@ -1,58 +1,127 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# TalentBridge API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Recruitment marketplace **GraphQL backend** — Laravel, DDD-inspired modules, Horizon queues, and a clean contract for the paired [Swift OS client](https://github.com/sameh-bakleh/talentbridge-ios).
 
-## About Laravel
+[![CI](https://github.com/sameh-bakleh/talentbridge-api/actions/workflows/ci.yml/badge.svg)](https://github.com/sameh-bakleh/talentbridge-api/actions/workflows/ci.yml)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4?logo=php&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
+![GraphQL](https://img.shields.io/badge/GraphQL-Lighthouse-E10098?logo=graphql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-queues-DC382D?logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Horizon](https://img.shields.io/badge/Horizon-queue_dashboard-FF2D20)
+![Sentry](https://img.shields.io/badge/Sentry-observability-362D59?logo=sentry&logoColor=white)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Paired client
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+This API is designed to be consumed by **[talentbridge-ios](https://github.com/sameh-bakleh/talentbridge-ios)** — a Swift 6 / TCA native client. Together they demonstrate a production-style **Laravel ↔ Swift GraphQL** portfolio pair for EU senior engineering roles.
 
-## Learning Laravel
+## Architecture
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+app/
+├── Domain/           # Enums, value objects, domain events
+├── Application/      # Use cases (auth, jobs, applications, admin)
+├── Infrastructure/   # Eloquent, queues, GraphQL helpers, audit log
+└── Interfaces/       # GraphQL resolvers, HTTP (Sentry demo)
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+| Module | Responsibility |
+|--------|----------------|
+| **Identity** | Users, roles, Sanctum auth |
+| **Jobs** | List, filter, publish workflow |
+| **Candidates** | Saved jobs, applications |
+| **Companies** | Job posts, application review |
+| **Notifications** | Queued jobs on apply / status change |
+| **Admin** | Approve / reject pending jobs |
 
-## Contributing
+Resolvers delegate to **application services** — no business logic in GraphQL layer. Domain events trigger **Horizon** workers for async notifications.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Quick start (local)
 
-## Code of Conduct
+```bash
+cp .env.example .env
+composer install
+php artisan key:generate
+touch database/database.sqlite   # or configure MySQL in .env
+php artisan migrate --seed
+php artisan serve
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+**GraphQL:** `http://127.0.0.1:8000/graphql`
 
-## Security Vulnerabilities
+**Demo users** (password: `password`):
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Email | Role |
+|-------|------|
+| `candidate@talentbridge.demo` | Candidate |
+| `company@talentbridge.demo` | Company |
+| `admin@talentbridge.demo` | Admin |
+
+## Docker
+
+```bash
+docker compose up --build
+```
+
+| Service | Port |
+|---------|------|
+| API | 8000 |
+| MySQL | 3307 |
+| Redis | 6380 |
+
+## Horizon
+
+```bash
+# Requires Redis — QUEUE_CONNECTION=redis in .env
+php artisan horizon
+```
+
+Dashboard: `http://127.0.0.1:8000/horizon`
+
+## Tests
+
+```bash
+composer install
+cp .env.example .env && php artisan key:generate --force
+php artisan test
+```
+
+Also runs in CI: Pint, Lighthouse schema validation, PHPUnit.
+
+## GraphQL API overview
+
+Schema: [`graphql/schema.graphql`](graphql/schema.graphql). Full examples: [`docs/API.md`](docs/API.md).
+
+**Queries:** `me`, `jobs`, `job`, `savedJobs`, `myApplications`, `companyApplications`, `pendingJobs`
+
+**Mutations:** `login`, `logout`, `createJob`, `publishJob`, `saveJob`, `unsaveJob`, `applyToJob`, `updateApplicationStatus`, `approveJob`, `rejectJob`
+
+**Sample login:**
+
+```graphql
+mutation {
+  login(email: "candidate@talentbridge.demo", password: "password") {
+    token
+    user { id name email role }
+  }
+}
+```
+
+Auth for guarded fields: `Authorization: Bearer <token>`
+
+## Sentry
+
+Set `SENTRY_LARAVEL_DSN` in `.env`. Local demo ( `APP_ENV=local` only):
+
+```bash
+curl http://127.0.0.1:8000/dev/sentry-test
+```
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT — see [LICENSE](LICENSE).
+
+## Author
+
+**Sameh Bakleh** — [GitHub](https://github.com/sameh-bakleh)
